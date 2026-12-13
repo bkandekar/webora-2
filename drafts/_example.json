@@ -1,0 +1,12 @@
+{
+  "slug": "example-post-slug",
+  "title": "Your Post Title Goes Here",
+  "category": "website-basics",
+  "categoryLabel": "Website Basics",
+  "publishDate": "2026-12-14",
+  "readTime": "7 min read",
+  "excerpt": "One or two lines shown on the blog card in index.html.",
+  "metaDescription": "Google search description, around 150 characters, with the main keyword.",
+  "image": "images/blog-example-post.webp",
+  "imageAlt": "Short description of the image"
+}
