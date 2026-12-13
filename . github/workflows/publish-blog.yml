@@ -1,17 +1,27 @@
-name: Auto Publish Blog Posts
+name: Publish scheduled blog posts
 
 on:
   schedule:
-    # दररोज सकाळी ७:३० IST (UTC 02:00)
-    - cron: '0 2 * * *'
-  workflow_dispatch: # मॅन्युअलीही चालवता येईल
+    # 00:30 UTC = 06:00 AM IST, every day
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Optional test date (YYYY-MM-DD). Leave empty to use today (IST).'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: publish-blog
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -21,12 +31,29 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Publish today's post
-        run: node scripts/publish-today.js
+      - name: Publish posts that are due today
+        env:
+          PUBLISH_DATE: ${{ github.event.inputs.date }}
+        run: node script/publish-posts.js
 
       - name: Commit and push changes
+        id: commit
         run: |
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
-          git add .
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto publish blog post - $(date +%Y-%m-%d)" && git push)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to publish today."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "Publish scheduled blog posts $(date -u +%F)"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger GitHub Pages build
+        if: steps.commit.outputs.changed == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
